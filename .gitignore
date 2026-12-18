@@ -12,3 +12,5 @@ playwright-report/
 *.log
 *.tsbuildinfo
 exports/
+frontend/dist-web/
+frontend/public-web/engine/

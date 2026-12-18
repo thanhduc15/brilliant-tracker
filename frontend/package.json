@@ -7,7 +7,11 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc -b && vite build",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "dev:web": "node scripts/prepare-web.mjs && vite --config vite.web.config.ts",
+    "build:web": "node scripts/prepare-web.mjs && tsc -b && vite build --config vite.web.config.ts",
+    "preview:web": "vite preview --config vite.web.config.ts",
+    "test:web": "playwright test --config playwright.web.config.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.0",
@@ -26,6 +30,7 @@
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.0.0",
     "jsdom": "^27.0.0",
+    "stockfish": "^19.0.2",
     "typescript": "~5.9.3",
     "vite": "^7.2.0",
     "vitest": "^5.1.2"

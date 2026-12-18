@@ -4,6 +4,8 @@
 
 Brilliant Tracker is a personal Windows application for reviewing public Chess.com game history with local Stockfish analysis. The default interface is Vietnamese. Brilliant and Great classifications are independent estimates, not official Chess.com labels.
 
+The repository is public at https://github.com/thanhduc15/brilliant-tracker. A public browser edition is being published to https://thanhduc15.github.io/brilliant-tracker/ using GitHub Pages. It runs Stockfish 19 Lite in a Web Worker, so public use does not expose the owner's local server or database. No Railway services or paid hosting resources were created.
+
 ## Implemented
 
 - React, TypeScript, Vite and Tailwind interface with account selection, responsive navigation, progress indicators and request error handling.
@@ -18,6 +20,8 @@ Brilliant Tracker is a personal Windows application for reviewing public Chess.c
 - Windows setup, startup, engine installation and test scripts.
 - Final-result export to JSON, PGN, a Vietnamese HTML report, text summary and validated ZIP archive.
 - Games abandoned before the first move are preserved as skipped, with an explicit reason.
+- Public browser edition: PGN/FEN input, recent Chess.com games, interactive board/replay, move and position evaluation, cancellable game scanning, persistent browser preferences/workspace, saved collection and JSON downloads.
+- Pinned browser engine, GPL license and exact corresponding upstream source are included by the public build. Source assets are generated from npm at build time rather than committed as binaries.
 
 ## Verification
 
@@ -49,3 +53,9 @@ The repository contains application source, tests, documentation and dependency 
 - Verification records achieved depth; a time-limited candidate remains unverified if it does not reach the requested depth.
 - The server is designed for personal loopback use, without remote-user authentication.
 - Potential improvements include opening-book-aware filtering, cache retention controls, delayed-sacrifice detection and a desktop installer.
+
+## Public web validation and release
+
+Public entry: frontend/src/WebApp.tsx; UCI worker adapter: frontend/src/web/engine.ts; detector: frontend/src/web/chess.ts. The native backend remains unchanged. Build with npm run build:web; test with npm run test:web. The public and Windows builds use separate output directories.
+
+Frontend unit tests pass 11 cases, including browser UCI parsing, history preservation, material offers, verification depth, unsafe acceptance, PGN validation and cancellation. Real Stockfish WASM browser tests passed for PGN replay, move analysis, collection persistence, preference restoration, legal play, FEN validation, cancellation and mobile width. Both public and Windows production builds passed. Desktop and mobile screenshots were reviewed. The GitHub Pages workflow publishes the public build on frontend changes to main; personal runtime data is excluded.

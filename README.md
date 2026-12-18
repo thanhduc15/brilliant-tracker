@@ -1,5 +1,28 @@
 # Brilliant Tracker
 
+**Public website:** https://thanhduc15.github.io/brilliant-tracker/
+
+The public web edition runs Stockfish 19 Lite (WebAssembly) directly in each visitor's browser. It supports PGN/FEN input, legal board exploration, replay, individual move checks, whole-game scans, a browser-local collection and JSON downloads. It can fetch up to 30 recent standard games from the Chess.com Public API. No personal local database or exported history is published with the website.
+
+The Windows edition below uses Python, FastAPI, SQLite and the full native Stockfish engine for long-running, complete-history analysis. The Lite browser engine uses a smaller neural network, so its evaluations can differ. Both editions make independent estimates, not official Chess.com classifications.
+
+## Public web development and deployment
+
+```powershell
+cd frontend
+npm.cmd ci
+npm.cmd run dev:web
+# Production build and real browser/engine tests:
+npm.cmd run build:web
+npm.cmd run test:web
+```
+
+The public build is written to `frontend/dist-web/`. Its base path defaults to `/brilliant-tracker/`; set `WEB_BASE` when hosting under another path. The normal `npm run build` continues to build the Windows frontend. Generated browser-engine assets are copied from pinned `stockfish@19.0.2` at build time and are ignored in the source tree.
+
+Pushes to `main` run `.github/workflows/pages.yml`: install dependencies, run frontend tests, build the public edition, and deploy to GitHub Pages. Pages must use the GitHub Actions publishing source. The build includes the upstream GPL license and the corresponding Stockfish.js source archive at commit `6ab3d63f7fe06d609b113f1caff2eac039542843`; visitors can download them from the website's guide.
+
+The public edition has no shared analysis server or shared account library. PGNs, saved analysis and collections stay in the visitor's browser storage. Chess.com API requests are sent only when a visitor asks to fetch public games. Long scans can be stopped and continued with the same settings; completed move results remain saved locally. Browser storage is device-specific and may be cleared by the browser, so use JSON downloads to keep a copy.
+
 A local-first Windows application that imports your public Chess.com history and uses local Stockfish analysis to find sound material sacrifices and potential Brilliant / Great moves. The default interface is Vietnamese.
 
 **Every classification is an independent estimate, not an official Chess.com label.** No premium subscription, Chess.com login, API key, or cloud analysis service is required.
