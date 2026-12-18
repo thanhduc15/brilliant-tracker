@@ -3,7 +3,7 @@ import type {EngineLine,Position} from './engine'
 
 export type WebFrame={fen:string;san:string;uci:string}
 export type Limits={fastDepth:number;verifyDepth:number;fastTime:number;verifyTime:number}
-export type WebAnalysis={san:string;uci:string;label:string;verified:boolean;cp_before:number;cp_after:number;mate:number|null;loss:number;gap:number;sacrifice:number;depth:number;verificationDepth:number;requestedDepth:number;pv:string[];explanation:string;fen_before:string;fen_after:string;engine:string;limits:Limits;acceptance?:{uci:string;cp:number;depth:number}}
+export type WebAnalysis={san:string;uci:string;label:string;verified:boolean;cp_before:number;cp_after:number;mate:number|null;loss:number;gap:number;sacrifice:number;depth:number;verificationDepth:number;requestedDepth:number;pv:string[];explanation:string;fen_before:string;fen_after:string;engine:string;limits:Limits|null;acceptance?:{uci:string;cp:number;depth:number}}
 export interface Evaluator{evaluate(position:Position,depth:number,milliseconds:number,multipv?:number,rootMoves?:string[],signal?:AbortSignal):Promise<EngineLine[]>}
 export const VALUES={p:100,n:320,b:330,r:500,q:900,k:0}
 export const opposite=(color:Color):Color=>color==='w'?'b':'w'

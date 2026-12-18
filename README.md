@@ -2,7 +2,7 @@
 
 **Public website:** https://thanhduc15.github.io/brilliant-tracker/
 
-The public web edition runs Stockfish 19 Lite (WebAssembly) directly in each visitor's browser. It supports PGN/FEN input, legal board exploration, replay, individual move checks, whole-game scans, a browser-local collection and JSON downloads. Its Chess.com library imports every available public monthly archive without an application limit on games/months, and scans all of the account’s own standard-chess moves. Games, per-move checkpoints and automatic findings are persisted in IndexedDB, with pause/resume, cancellation, pagination and incremental synchronization. No personal local database or exported history is published with the website.
+The public web edition runs Stockfish 19 Lite (WebAssembly) directly in each visitor's browser. It supports PGN/FEN input, legal board exploration, replay, individual move checks, whole-game scans, a browser-local collection and JSON downloads. Its Chess.com library imports every available public monthly archive without an application limit on games/months, and scans all of the account’s own standard-chess moves. Games, per-move checkpoints and automatic findings are persisted in IndexedDB, with pause/resume, cancellation, pagination and incremental synchronization. The site also hosts an owner-authorized published collection: verified findings and only their related public PGNs, with native-engine provenance. Local databases, complete runtime exports and other visitors’ libraries remain excluded from publication.
 
 The Windows edition below uses Python, FastAPI, SQLite and the full native Stockfish engine for long-running, complete-history analysis. The Lite browser engine uses a smaller neural network, so its evaluations can differ. Both editions make independent estimates, not official Chess.com classifications.
 
@@ -21,7 +21,21 @@ The public build is written to `frontend/dist-web/`. Its base path defaults to `
 
 Pushes to `main` run `.github/workflows/pages.yml`: install dependencies, run frontend tests, build the public edition, and deploy to GitHub Pages. Pages must use the GitHub Actions publishing source. The build includes the upstream GPL license and the corresponding Stockfish.js source archive at commit `6ab3d63f7fe06d609b113f1caff2eac039542843`; visitors can download them from the website's guide.
 
-The public edition has no shared analysis server or shared account library. PGNs, saved analysis and collections stay in the visitor's browser storage. Large Chess.com libraries and their automatic Brilliant/Great findings use IndexedDB; the existing manual collection and single-game workspace use localStorage. Chess.com API requests are sent only when a visitor asks to fetch public games. Long scans can be stopped and continued with the same settings; completed move results remain saved locally. Keep the tab open and the device awake while scanning: there is no analysis server running after the tab closes, and browsers may throttle background tabs. Reopening the page never starts work automatically; select the saved account and continue. Browser storage is device-specific and may be cleared or reach the device quota, so download findings JSON to keep a copy.
+Live browser analysis has no shared analysis server; its PGNs, saved analysis and local collections stay in the visitor’s browser storage. Explicitly published read-only result snapshots are available separately in Kết quả. Large Chess.com libraries and their automatic Brilliant/Great findings use IndexedDB; the existing manual collection and single-game workspace use localStorage. Chess.com API requests are sent only when a visitor asks to fetch public games. Long scans can be stopped and continued with the same settings; completed move results remain saved locally. Keep the tab open and the device awake while scanning: there is no analysis server running after the tab closes, and browsers may throttle background tabs. Reopening the page never starts work automatically; select the saved account and continue. Browser storage is device-specific and may be cleared or reach the device quota, so download findings JSON to keep a copy.
+
+## Published results and replay
+
+Open https://thanhduc15.github.io/brilliant-tracker/?results=dlok000000 or select **Kết quả**. The account owner explicitly requested public publication of this snapshot. It contains 188 verified Brilliant and 3,188 verified Great estimates, plus the 1,467 related games needed for replay. These are native Stockfish 19 results verified from depth 18, separate from each browser’s Lite engine cache. Unverified candidates are excluded.
+
+Filter by label/color, search opponents, notation or openings, and click a move to open the full game at that exact ply. The board supports previous/next moves, autoplay and flipping. The result card identifies its source engine, and an original Chess.com game link is always available. Move links preserve the collection and selected ply across reloads. The published dataset can be downloaded without a Chess.com API request or engine run.
+
+To build an explicitly authorized public snapshot from a finished native export, run from the repository root:
+
+```powershell
+.venv\Scripts\python.exe scripts/publish_collection.py --source exports/FINISHED_EXPORT_DIRECTORY
+```
+
+Only verified Brilliant/Great rows and their related PGNs are selected. Review `frontend/public-web/collections/` before committing; these files are public website assets. The generator checks all selected moves against source PGNs. Every public build also verifies all replay positions with chess.js using `npm run validate:published`. Runtime SQLite files, logs, jobs and unrelated games are never part of the public snapshot.
 
 ## Scan a complete history on the public website
 
