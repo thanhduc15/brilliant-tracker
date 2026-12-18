@@ -20,7 +20,7 @@ export default function PublishedResults({visible,busy,onOpen}:Props){
     if(!visible||!selected||!entries||collection?.id===selected)return
     if(!collectionId(selected)||!entries.some(entry=>entry.id===selected)){setError('Không tìm thấy bộ kết quả này.');return}
     const abort=new AbortController();setLoading(true);setError('')
-    fetch(`${import.meta.env.BASE_URL}collections/${selected}.json`,{signal:abort.signal}).then(async response=>{if(!response.ok)throw Error('Chưa tải được dữ liệu kết quả. Hãy thử lại.');const parsed=validateCollection(await response.json());if(parsed.id!==selected)throw Error('Bộ kết quả không khớp với tài khoản được chọn.');if(!abort.signal.aborted){setCollection(parsed);setPage(0)}}).catch(error=>{if(!abort.signal.aborted)setError(errorText(error))}).finally(()=>{if(!abort.signal.aborted)setLoading(false)})
+    fetch(`${import.meta.env.BASE_URL}collections/${selected}.json`,{signal:abort.signal}).then(async response=>{if(!response.ok)throw Error('Chưa tải được dữ liệu kết quả. Hãy thử lại.');const parsed=validateCollection(await response.json());if(parsed.id!==selected)throw Error('Bộ kết quả không khớp với tài khoản được chọn.');if(!abort.signal.aborted){setCollection(parsed);setPage(0);setLoading(false)}}).catch(error=>{if(!abort.signal.aborted)setError(errorText(error))}).finally(()=>{if(!abort.signal.aborted)setLoading(false)})
     return()=>abort.abort()
   },[visible,selected,entries,collection,attempt])
   function open(row:PublishedMove){
