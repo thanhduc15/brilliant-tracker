@@ -47,21 +47,3 @@ test('validates FEN, makes legal moves and stops a scan without losing finished 
   await page.getByRole('button',{name:'Dừng phân tích',exact:true}).click()
   await expect(page.getByRole('button',{name:'Kiểm tra nước đang chọn',exact:true})).toBeEnabled({timeout:30000})
 })
-
-test('loads recent public Chess.com games through serial archive requests',async({page})=>{
-  const calls:string[]=[]
-  await page.route('https://api.chess.com/pub/player/tester/games/**',async route=>{
-    const url=route.request().url();calls.push(url)
-    if(url.endsWith('/archives'))await route.fulfill({json:{archives:['https://api.chess.com/pub/player/tester/games/2026/12']}})
-    else await route.fulfill({json:{games:[{url:'https://www.chess.com/game/live/123',rules:'chess',pgn:'[White "tester"]\n[Black "opponent"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 *',white:{username:'tester'},black:{username:'opponent'},end_time:1796323870,time_class:'rapid'}]}})
-  })
-  await page.goto('./')
-  await page.getByRole('button',{name:'Chess.com',exact:true}).click()
-  await page.getByLabel('Tên tài khoản công khai').fill('tester')
-  await page.getByRole('button',{name:'Lấy ván',exact:true}).click()
-  await expect(page.getByLabel('Chọn ván Chess.com')).toBeVisible()
-  await page.getByRole('button',{name:'Mở ván đã chọn',exact:true}).click()
-  await expect(page.getByRole('region',{name:'Replay ván cờ'})).toContainText('tester vs opponent')
-  await expect(page.getByRole('link',{name:'Ván gốc',exact:true})).toHaveAttribute('href','https://www.chess.com/game/live/123')
-  expect(calls).toEqual(['https://api.chess.com/pub/player/tester/games/archives','https://api.chess.com/pub/player/tester/games/2026/12'])
-})

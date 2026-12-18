@@ -2,7 +2,7 @@
 
 **Public website:** https://thanhduc15.github.io/brilliant-tracker/
 
-The public web edition runs Stockfish 19 Lite (WebAssembly) directly in each visitor's browser. It supports PGN/FEN input, legal board exploration, replay, individual move checks, whole-game scans, a browser-local collection and JSON downloads. It can fetch up to 30 recent standard games from the Chess.com Public API. No personal local database or exported history is published with the website.
+The public web edition runs Stockfish 19 Lite (WebAssembly) directly in each visitor's browser. It supports PGN/FEN input, legal board exploration, replay, individual move checks, whole-game scans, a browser-local collection and JSON downloads. Its Chess.com library imports every available public monthly archive without an application limit on games/months, and scans all of the account’s own standard-chess moves. Games, per-move checkpoints and automatic findings are persisted in IndexedDB, with pause/resume, cancellation, pagination and incremental synchronization. No personal local database or exported history is published with the website.
 
 The Windows edition below uses Python, FastAPI, SQLite and the full native Stockfish engine for long-running, complete-history analysis. The Lite browser engine uses a smaller neural network, so its evaluations can differ. Both editions make independent estimates, not official Chess.com classifications.
 
@@ -21,7 +21,16 @@ The public build is written to `frontend/dist-web/`. Its base path defaults to `
 
 Pushes to `main` run `.github/workflows/pages.yml`: install dependencies, run frontend tests, build the public edition, and deploy to GitHub Pages. Pages must use the GitHub Actions publishing source. The build includes the upstream GPL license and the corresponding Stockfish.js source archive at commit `6ab3d63f7fe06d609b113f1caff2eac039542843`; visitors can download them from the website's guide.
 
-The public edition has no shared analysis server or shared account library. PGNs, saved analysis and collections stay in the visitor's browser storage. Chess.com API requests are sent only when a visitor asks to fetch public games. Long scans can be stopped and continued with the same settings; completed move results remain saved locally. Browser storage is device-specific and may be cleared by the browser, so use JSON downloads to keep a copy.
+The public edition has no shared analysis server or shared account library. PGNs, saved analysis and collections stay in the visitor's browser storage. Large Chess.com libraries and their automatic Brilliant/Great findings use IndexedDB; the existing manual collection and single-game workspace use localStorage. Chess.com API requests are sent only when a visitor asks to fetch public games. Long scans can be stopped and continued with the same settings; completed move results remain saved locally. Keep the tab open and the device awake while scanning: there is no analysis server running after the tab closes, and browsers may throttle background tabs. Reopening the page never starts work automatically; select the saved account and continue. Browser storage is device-specific and may be cleared or reach the device quota, so download findings JSON to keep a copy.
+
+## Scan a complete history on the public website
+
+1. Open **Lịch sử Chess.com**, enter a public username, and choose **Đồng bộ toàn bộ lịch sử**. All available archive months are requested serially with retries; completed months are committed atomically and game URLs are deduplicated. Interrupted imports can be continued.
+2. Choose verification depth/time and **Quét toàn bộ lịch sử**. The engine checks only that account’s moves, records each completed move, and verifies candidate sacrifices/Great moves more deeply. Variants, invalid/missing PGNs and zero-move games stay in the library with a skip reason.
+3. Use **Tạm dừng tác vụ** to pause or **Hủy tác vụ** to cancel. Completed data is preserved in both cases. After reopening, select the saved library and **Tiếp tục quét toàn bộ**; completed moves with the same settings are reused. Changed settings have separate results; modified source PGNs invalidate the affected game’s cached analysis.
+4. Browse paginated games and automatic findings, filter labels, replay any finding with its original game link, or download all findings for the current settings as JSON. Automatic history findings have no 100-item manual-collection limit.
+
+For incremental synchronization, recent local archive checkpoints are reused for 24 hours for past months and 5 minutes for the current UTC month. Older checkpoints are fetched again using normal browser HTTP caching. Only one library task across tabs can run at a time (Web Locks, supported by current Chrome/Edge). There is no fixed library size limit; available browser storage and processing time determine practical capacity. The 250 KB / 1,000-ply validation limit applies to each analyzed PGN, not the number of games imported.
 
 A local-first Windows application that imports your public Chess.com history and uses local Stockfish analysis to find sound material sacrifices and potential Brilliant / Great moves. The default interface is Vietnamese.
 

@@ -43,7 +43,9 @@ export class BrowserEngine {
     const stop=()=>this.send('stop')
     signal?.addEventListener('abort',stop,{once:true})
     try{
-      const result=await new Promise<EngineLine[]>((resolve,reject)=>{const timer=setTimeout(()=>{this.send('stop');this.failure(new Error('Engine không phản hồi. Hãy khởi động lại engine.'))},milliseconds+20000);this.pending={lines:new Map(),finish:resolve,fail:reject,timer};this.send(`go${rootMoves.length?` searchmoves ${rootMoves.join(' ')}`:''} depth ${depth} movetime ${milliseconds}`)})
+      // Stockfish consumes the rest of the line after searchmoves. Put limits
+      // first so a restricted-root search cannot accidentally run indefinitely.
+      const result=await new Promise<EngineLine[]>((resolve,reject)=>{const timer=setTimeout(()=>{this.send('stop');this.failure(new Error('Engine không phản hồi. Hãy khởi động lại engine.'))},milliseconds+20000);this.pending={lines:new Map(),finish:resolve,fail:reject,timer};this.send(`go depth ${depth} movetime ${milliseconds}${rootMoves.length?` searchmoves ${rootMoves.join(' ')}`:''}`)})
       signal?.throwIfAborted()
       return result
     }finally{signal?.removeEventListener('abort',stop)}
