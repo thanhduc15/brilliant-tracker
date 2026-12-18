@@ -1,0 +1,14 @@
+.venv/
+node_modules/
+frontend/dist/
+data/
+engines/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+test-results/
+playwright-report/
+*.log
+*.tsbuildinfo
+exports/

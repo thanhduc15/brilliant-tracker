@@ -1,0 +1,51 @@
+# Brilliant Tracker — Project Status
+
+## Overview
+
+Brilliant Tracker is a personal Windows application for reviewing public Chess.com game history with local Stockfish analysis. The default interface is Vietnamese. Brilliant and Great classifications are independent estimates, not official Chess.com labels.
+
+## Implemented
+
+- React, TypeScript, Vite and Tailwind interface with account selection, responsive navigation, progress indicators and request error handling.
+- FastAPI API and production frontend served together at http://127.0.0.1:8000.
+- SQLite WAL storage for accounts, games, archive checkpoints, analysis results, persistent jobs and engine cache.
+- Serial Chess.com Public API import with retries, conditional requests, duplicate prevention and incremental synchronization.
+- Stockfish screening, material-sacrifice detection, deeper candidate verification and saved evaluation evidence.
+- Replay, move navigation, autoplay, board flipping, legal exploration, underpromotion, PGN download and original game links.
+- Searchable game history and a Brilliant/Great collection with verification, date, rating, opening, opponent, color and time-control filters.
+- Rating history by time control, opening statistics and analysis coverage.
+- Pause, resume, cancellation, startup recovery and one worker per database enforced by an OS file lock.
+- Windows setup, startup, engine installation and test scripts.
+- Final-result export to JSON, PGN, a Vietnamese HTML report, text summary and validated ZIP archive.
+- Games abandoned before the first move are preserved as skipped, with an explicit reason.
+
+## Verification
+
+- Backend: 27 tests passed, including real Stockfish tactics for both colors, checkpoint recovery, import caching, job controls, export reconciliation and zero-move games.
+- Frontend: 4 component tests passed.
+- Browser: 3 Microsoft Edge end-to-end tests passed for collection filters, replay, settings persistence, responsive layout and a queued engine job.
+- TypeScript and Vite production build passed.
+- The Windows setup script completed successfully; installed npm dependencies reported no known vulnerabilities at validation time.
+- A full-library analysis was completed locally. Saved moves, SAN/UCI notation and FEN positions were checked against source PGNs, and the exported ZIP passed CRC verification. User-specific results remain outside version control.
+
+## Development
+
+Read README.md for setup, usage, classification thresholds, practical limits, backups and troubleshooting.
+
+Run scripts/setup.ps1 to install, scripts/start.ps1 to launch, and scripts/test.ps1 to test. Add -Browser to run browser tests.
+
+Production entry point: backend.app:app. Browser-test fixtures in backend/tests/e2e_server.py use a temporary database and must not be used as the production entry point. Browser tests require a free port 8000 and Microsoft Edge.
+
+Data defaults to data/brilliant.sqlite3; BRILLIANT_DATA_DIR can override it. STOCKFISH_PATH selects a custom engine. Stop the application before restoring backups. Keep one application worker per database.
+
+## Repository boundaries
+
+The repository contains application source, tests, documentation and dependency lock files. Local databases, exports, engine downloads, virtual environments, dependencies, logs, generated builds and browser artifacts are ignored. Preserve existing local data when maintaining the project. Keep upstream library and engine license notices intact.
+
+## Known limits and next steps
+
+- Only standard-chess games are analyzed. Unsupported variants remain imported with a reason.
+- Detection is conservative and may miss delayed, positional or multi-stage sacrifices.
+- Verification records achieved depth; a time-limited candidate remains unverified if it does not reach the requested depth.
+- The server is designed for personal loopback use, without remote-user authentication.
+- Potential improvements include opening-book-aware filtering, cache retention controls, delayed-sacrifice detection and a desktop installer.

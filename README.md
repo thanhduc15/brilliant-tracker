@@ -1,0 +1,165 @@
+# Brilliant Tracker
+
+A local-first Windows application that imports your public Chess.com history and uses local Stockfish analysis to find sound material sacrifices and potential Brilliant / Great moves. The default interface is Vietnamese.
+
+**Every classification is an independent estimate, not an official Chess.com label.** No premium subscription, Chess.com login, API key, or cloud analysis service is required.
+
+## Start on Windows
+
+Prerequisites: Windows 10/11 x64, Python 3.11 or newer with `python` on PATH, and Node.js 22.12 or newer. Microsoft Edge is used for the optional browser tests.
+
+Double-click `setup.cmd` once, then `start.cmd`. Or use PowerShell from the repository root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1
+```
+
+Open [Brilliant Tracker](http://127.0.0.1:8000). The startup terminal stays open; press Ctrl+C to stop the server. The production frontend and API are served together by FastAPI. No Node process is needed during normal use.
+
+Setup creates `.venv`, installs the locked Python and npm dependencies, builds the frontend, and downloads a compatible official Stockfish release. The engine installer retains the upstream license, matching source archive, release metadata, and verifies GitHub's SHA-256 asset digest when available. Dependencies and Stockfish downloads need Internet access during setup.
+
+To use your own Stockfish binary:
+
+```powershell
+.\scripts\setup.ps1 -StockfishPath 'C:\Tools\Stockfish\stockfish.exe'
+# Or configure an existing engine before starting:
+$env:STOCKFISH_PATH = 'C:\Tools\Stockfish\stockfish.exe'
+.\scripts\start.ps1
+```
+
+`-SkipEngine` skips the automatic engine download. Engine discovery checks `STOCKFISH_PATH`, then PATH, then `engines/**/stockfish*.exe`. A configured path must point to a compatible UCI executable. The downloader targets Windows x64; Windows ARM users should supply the appropriate official engine manually.
+
+## Use the application
+
+1. Enter your public Chess.com username and select **Đồng bộ**. All available monthly archives are visited on the first sync. Watch **Tiến độ phân tích** for progress and errors.
+2. Select **Phân tích ván mới**. The worker analyzes your moves, screens potential sacrifices and outstanding choices, then runs deeper checks on candidates. Import and analysis are separate jobs; if analysis is queued behind an import, it picks its game list after that import finishes.
+3. Open **Bộ sưu tập** to filter Brilliant, Great, and unverified candidates by type, verification state, opponent/opening/ECO, time control, color, minimum rating, and date range. Select a board to jump directly to that move.
+4. Use **Lịch sử ván đấu** to browse/search all imported games, including unsupported variants and errors. Replay with the move list, playback buttons, or left/right arrow keys. Flip the board, explore legal variations, choose promotions, download the original PGN, or open the original Chess.com game.
+5. Use **Thống kê** for daily rating history by time control, results, analysis coverage, and opening statistics. The history uses the last imported game per UTC day per rating pool; it is not an average across blitz, bullet, rapid, and daily.
+6. Adjust engine depth, time limits, threads, and hash memory in **Thiết lập**. Settings apply to new jobs. Select **Phân tích lại tất cả** on the progress page to include previously analyzed games. Identical settings reuse cached positions and saved move checkpoints; changed settings or a different engine produce a different analysis identity.
+
+Importing another username creates a separate local account. Use the account selector to switch libraries. No username was assumed or automatically imported during development.
+
+### Pause, resume, cancel, and recovery
+
+Jobs are stored in SQLite rather than browser memory. Pause or cancel from the progress page. A control action is checked between API requests, engine searches, and saved moves. It does not forcibly kill an engine search in progress: normal latency is bounded by the configured search time; an in-flight HTTP request can take about 30 seconds (engine protocol timeout: 20 seconds).
+
+Each analyzed player move is committed separately. After a restart, a job that was running becomes **Tạm dừng**; select Continue to resume from saved moves. Queued jobs run automatically. Failed jobs expose their error and can be resumed or cancelled. Cancelled jobs retain imported games and completed analysis; start a new job to process remaining games.
+
+A file lock permits one worker per SQLite database, preventing a second server from disrupting the first worker's job recovery. Run one Uvicorn worker. Each process uses one background worker, one Stockfish subprocess, and serial Chess.com requests.
+
+## How classification works
+
+Scores always use the side making the move as the point of view. Values are centipawns: pawn 100, knight 320, bishop 330, rook 500, queen 900. Actual-move searches use a restricted root move when the played move differs from the best move; evaluation comparisons never accidentally switch to the opponent's point of view.
+
+The default screening pass requests depth 12 with a 0.3-second limit per position and two principal variations. A search stops on whichever limit is reached first. Candidates request depth 18 with a 2-second limit per search. Increasing a depth setting alone does not guarantee that depth is reached; increase the time budget when necessary.
+
+- **Material offer:** after the played move, an opponent must have a legal capture leaving the player at least 100 centipawns down relative to material before the move, even after the best immediate recapture on that square. Already-hanging pieces elsewhere and equal exchanges are excluded by the geometric prefilter.
+- **Potential Brilliant:** the screening move loses at most 100 centipawns versus the best line and evaluates at least −150. Deep verification requires at most 80 centipawns of loss, an evaluation of at least −80, and an evaluation of at least −80 when the opponent accepts the largest identified offer. Actual play, best play, and that acceptance search must reach the requested verification depth.
+- **Potential Great:** the played move is the engine's best choice and clearly better than the second choice. The screening gap is at least 120 centipawns; the deeper gap must reach 150, with at most 30 centipawns of loss and evaluation at least −80. Both deep principal variations must reach the configured depth.
+- Already overwhelmingly winning choices are screened out unless the second-best line is below +200. This still permits a uniquely winning or mating sacrifice.
+- A sound candidate whose searches hit the time cap before reaching verification depth is stored as **Ứng viên Brilliant / Great**, never as verified. A failed deep check removes the candidate classification and retains its ordinary quality assessment.
+
+Stored evidence includes the FEN before/after, SAN/UCI move, scores, loss, alternative gap, material offer, actual depth, mate information, principal variation, detector version, and concrete acceptance-line evaluation. The collection is built from persisted evidence.
+
+### Practical limits
+
+This is a conservative, inspectable heuristic, not a reproduction of Chess.com's private algorithm or a mathematical proof. It can miss long-term, delayed, positional, or multi-stage sacrifices, and it can produce false positives. Only the largest geometric acceptance offer receives its own extra verification search. Near-equal centipawn evaluations can fluctuate across searches, hardware, and engine versions. Skill/rating-dependent Chess.com rules and opening-book exclusions are not implemented.
+
+All public archived games are stored, but engine analysis and the standard board support **standard chess only**. Other variants, games without PGN, and invalid PGNs are preserved with a skipped/error reason. Games absent from the public archives (including private or ongoing games) cannot be obtained by this API. Opening names/ECO come from PGN headers, not a separately bundled opening book.
+
+Large histories can take hours or days depending on the number of positions, hardware, and verification settings. One engine thread is the default; up to eight and 1 GB hash are configurable. You can pause without losing completed work.
+
+## Incremental sync and offline behavior
+
+The importer first loads the public archive index, then fetches months serially. Completed older months are cached; the current and preceding calendar months are revisited. **Kiểm tra lại tất cả tháng** rechecks older months too. Conditional ETag / Last-Modified requests avoid redownloading unchanged data. Games are upserted by a stable account-and-game-URL ID, so repeated syncs do not create duplicates. Changed PGN invalidates that game's analysis, while rating/metadata corrections preserve it. Month insertion and its sync checkpoint use one transaction.
+
+HTTP 429 and transient server/transport failures use bounded retries and cancellable backoff. Chess.com's API may serve cached data, so a just-finished game may not appear immediately. This application follows the documented serial-request approach. See the [Chess.com Public API reference](https://www.chess.com/news/view/published-data-api).
+
+After setup and import, replay, collection browsing, statistics, and engine analysis work without Internet. Only a new sync contacts Chess.com. There are no external fonts, image CDNs, telemetry calls, or premium API calls. The browser must still be able to reach your locally running FastAPI server.
+
+## Data and backups
+
+### Export completed analysis
+
+The export helper writes a Vietnamese HTML report and text summary, all game records, per-move analysis/evidence, the Brilliant/Great collection, original PGNs, and a validated ZIP archive. It refuses to label an export final while games remain pending.
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 scripts\export_results.py --username YOUR_USERNAME --output exports\final-results
+# Wait for a specific existing analysis job, then export automatically:
+.\.venv\Scripts\python.exe -X utf8 scripts\export_results.py --username YOUR_USERNAME --wait-job JOB_ID --output exports\final-results
+```
+
+The completed bundle is `exports/final-results.zip`. Open `report.html` or `summary.txt` inside it for readable results. `collection.json` includes both verified independent estimates and explicitly unverified candidates; `move_analysis.json` contains the underlying evidence. Per-game errors and skipped variants are included in the totals rather than counted as analyzed. Exports are ignored by Git.
+
+Default database: `data/brilliant.sqlite3`, SQLite WAL mode, schema version 1. `moves` and `engine_cache` preserve analysis results and position searches. Cache identities include engine identity, detector version, limits, root restrictions, the initial position, and full move history so repetition and fifty-move state are not reduced to a FEN-only cache key.
+
+Stop the application, then copy the **whole `data/` directory** to back it up. Copy it back while the app is stopped to restore. Do not remove an active WAL/SHM file. Browser preferences (selected account and engine settings) are stored separately in localStorage.
+
+To choose another database directory before startup:
+
+```powershell
+$env:BRILLIANT_DATA_DIR = 'D:\Chess\BrilliantTrackerData'
+.\scripts\start.ps1
+```
+
+The server binds to `127.0.0.1` and rejects untrusted Host headers and browser mutations from unrelated origins. It is designed as a local personal app, with no remote-user authentication. Keep the default loopback binding.
+
+## Development and automated tests
+
+```powershell
+# API on :8000, Vite on :5173 (with /api proxy):
+.\scripts\start.ps1 -Dev
+
+# Unit/integration tests and production build:
+.\scripts\test.ps1
+
+# Also run Edge browser tests (port 8000 must be free):
+.\scripts\test.ps1 -Browser
+```
+
+Individual commands:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+cd frontend
+npm.cmd test
+npm.cmd run build
+npm.cmd run test:e2e
+npm.cmd audit
+```
+
+Backend tests cover legal offers versus exchanges, deep verification and insufficient depth, score point of view, actual queen offers for both colors with Stockfish, resumable move checkpoints, engine caching, import idempotence and changed PGNs, conditional 304 responses, retries, URL validation, job transitions/recovery, database locking, replay, filters, and HTTP protections. Stockfish-specific tests are skipped only when an engine is absent.
+
+Frontend tests exercise legal/illegal moves, underpromotion, replay locking, and exploration. Playwright runs the built app in Edge using an isolated temporary SQLite library, including collection filtering, replay jumps, settings persistence, invalid input, desktop/mobile layouts, and an actual queued Stockfish job. Browser fixtures never populate the normal user library. Screenshots and failure traces are written to `frontend/test-results/` (ignored by Git).
+
+To use another installed Chromium channel, set `PW_BROWSER_CHANNEL` before the browser tests. For example, `chrome`. Playwright's test configuration is Windows-oriented, like the startup scripts.
+
+### Repository map
+
+```text
+backend/app.py          FastAPI endpoints, validation, local browser guard, static frontend
+backend/db.py           SQLite schema and transaction helpers
+backend/importer.py     Chess.com serial archive synchronization
+backend/analysis.py     Stockfish, caching, sacrifice detection, deep verification
+backend/jobs.py         Persistent job state machine and worker
+backend/locking.py      OS lock for one worker per database
+backend/tests/          Unit, integration, and isolated browser fixtures
+frontend/src/           React + TypeScript UI, chessboard, replay, charts, filters
+frontend/e2e/           Playwright browser tests
+scripts/               Setup, engine installation, startup, and test scripts
+PROJECT_STATUS.md      Current implementation, validation, and future-session notes
+```
+
+Python packages are locked in `requirements.txt`; `requirements.in` records direct dependency ranges. npm versions are locked in `frontend/package-lock.json`. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [python-chess engine documentation](https://python-chess.readthedocs.io/en/stable/engine.html), and the [official Stockfish download information](https://stockfishchess.org/download/).
+
+## Troubleshooting
+
+- **Python opens the Microsoft Store:** install Python and disable the conflicting Store execution alias, or make your real Python installation first on PATH.
+- **Stockfish missing:** rerun `scripts/install-stockfish.ps1`, use `setup.ps1 -StockfishPath`, or set `STOCKFISH_PATH` and restart. The setting is read when the app starts a job.
+- **Port 8000 is busy:** use the existing Brilliant Tracker instance or stop it before starting another or running browser tests.
+- **403/429 from Chess.com:** wait and resume the failed job; check connection/VPN policy. The importer does not scrape or bypass access restrictions.
+- **No candidates:** verify the correct account is selected and jobs completed. A history may contain no moves passing these conservative rules. Check candidate filters, actual depth, and time budgets.
+- **Engine fails partway:** completed moves remain saved; resume the failed job after fixing the engine path. Invalid individual PGNs are marked in the game list and do not stop the whole batch.
+- **PowerShell execution policy:** the supplied `.cmd` launchers apply `-ExecutionPolicy Bypass` to their own PowerShell process; no persistent machine policy change is made.
