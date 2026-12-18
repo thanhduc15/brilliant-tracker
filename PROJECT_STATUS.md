@@ -4,7 +4,7 @@
 
 Brilliant Tracker is a personal Windows application for reviewing public Chess.com game history with local Stockfish analysis. The default interface is Vietnamese. Brilliant and Great classifications are independent estimates, not official Chess.com labels.
 
-The repository is public at https://github.com/thanhduc15/brilliant-tracker. A public browser edition is being published to https://thanhduc15.github.io/brilliant-tracker/ using GitHub Pages. It runs Stockfish 19 Lite in a Web Worker, so public use does not expose the owner's local server or database. No Railway services or paid hosting resources were created.
+The repository is public at https://github.com/thanhduc15/brilliant-tracker. The public browser edition is live at https://thanhduc15.github.io/brilliant-tracker/ using GitHub Pages. It runs Stockfish 19 Lite in a Web Worker, so public use does not expose the owner's local server or database. No Railway services or paid hosting resources were created.
 
 ## Implemented
 
@@ -59,3 +59,5 @@ The repository contains application source, tests, documentation and dependency 
 Public entry: frontend/src/WebApp.tsx; UCI worker adapter: frontend/src/web/engine.ts; detector: frontend/src/web/chess.ts. The native backend remains unchanged. Build with npm run build:web; test with npm run test:web. The public and Windows builds use separate output directories.
 
 Frontend unit tests pass 11 cases, including browser UCI parsing, history preservation, material offers, verification depth, unsafe acceptance, PGN validation and cancellation. Real Stockfish WASM browser tests passed for PGN replay, move analysis, collection persistence, preference restoration, legal play, FEN validation, cancellation and mobile width. Both public and Windows production builds passed. Desktop and mobile screenshots were reviewed. The GitHub Pages workflow publishes the public build on frontend changes to main; personal runtime data is excluded.
+
+All 3 public-browser end-to-end tests passed, including serial Chess.com archive loading. GitHub Actions run 50360780166 successfully deployed application commit d2569c04c16ec5b3ab03fe2ac4e6946ee1becfa0. The unauthenticated public page, engine JavaScript/WASM, GPL license and corresponding-source archive returned HTTP 200; WASM is served with application/wasm. A live-browser smoke test on the published URL analyzed the Legall sample Nxe5 at depth 14 and returned a verified independent Brilliant estimate (+2.33). The public site works without the local Windows server.
