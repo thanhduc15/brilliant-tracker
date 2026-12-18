@@ -29,11 +29,19 @@ Open https://thanhduc15.github.io/brilliant-tracker/?results=dlok000000 or selec
 
 Filter by label/color, search opponents, notation or openings, and click a move to open the full game at that exact ply. The board supports previous/next moves, autoplay and flipping. The result card identifies its source engine, and an original Chess.com game link is always available. Move links preserve the collection and selected ply across reloads. The published dataset can be downloaded without a Chess.com API request or engine run.
 
+When viewing a classified move, the explanation panel identifies a concrete offered capture, material cost, evaluation loss and acceptance compensation for Brilliant, or compares the best and second choice for Great. Check/capture/mate facts come from legal board positions. Mate scores are described as mate distances rather than material gains. All scores in this panel use the original player’s perspective.
+
+The board shows green arrows for the next move of the selected Stockfish variation and amber arrows for material acceptance. Arrows can be hidden and rotate with the board. Click a variation, a move token, or the variation navigation buttons to replay it. The colored notice identifies engine branches; **Trở về ván gốc** restores the exact game position. These previews never rewrite the source PGN. Return to the game before starting another engine analysis.
+
+The published snapshot includes 3,376 main PVs, 3,372 cached alternative PVs and 189 recorded acceptance PVs (including one Great). Four Brilliant positions have exactly one legal move while in check, so no alternative exists. Their explanations explicitly identify the move as forced and explain the sacrifice-based detector label. All positions with two or more legal choices include a saved alternative. Older local Lite results without full variations still replay their saved SAN main PV. Manifest revisions invalidate outdated cached datasets.
+
 To build an explicitly authorized public snapshot from a finished native export, run from the repository root:
 
 ```powershell
 .venv\Scripts\python.exe scripts/publish_collection.py --source exports/FINISHED_EXPORT_DIRECTORY
 ```
+
+To also recover alternative variations from the matching local native-engine cache, add `--cache-db data/brilliant.sqlite3 --engine-path PATH_TO_MATCHING_STOCKFISH_EXE`. This reads saved cache records and the engine identity; it does not rerun searches or change classifications. No cache keys, machine paths, job metadata or database contents are published.
 
 Only verified Brilliant/Great rows and their related PGNs are selected. Review `frontend/public-web/collections/` before committing; these files are public website assets. The generator checks all selected moves against source PGNs. Every public build also verifies all replay positions with chess.js using `npm run validate:published`. Runtime SQLite files, logs, jobs and unrelated games are never part of the public snapshot.
 

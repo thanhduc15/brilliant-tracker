@@ -1,7 +1,7 @@
 import { fireEvent,render,screen,cleanup } from '@testing-library/react'
 import { afterEach,describe,expect,it,vi } from 'vitest'
 import { Chess } from 'chess.js'
-import { Board,START_FEN } from './Board'
+import { Board,START_FEN,squarePoint } from './Board'
 import { Replay } from './Replay'
 import type { GameDetail } from './types'
 
@@ -31,6 +31,16 @@ describe('interactive board',()=>{
     fireEvent.click(screen.getByRole('button',{name:'e2 trắng tốt'}))
     fireEvent.click(screen.getByRole('button',{name:'e4'}))
     expect(onMove).not.toHaveBeenCalled()
+  })
+  it('flips arrow coordinates with the board without blocking legal moves',()=>{
+    expect(squarePoint('e2')).toEqual([450,650]);expect(squarePoint('e2',true)).toEqual([350,150])
+    const onMove=vi.fn(),arrows=[{from:'e2',to:'e4',label:'Stockfish: e4'}],view=render(<Board fen={START_FEN} arrows={arrows} interactive onMove={onMove}/>)
+    const svg=screen.getByRole('img',{name:'Mũi tên phân tích Stockfish'})
+    expect(svg.querySelector('g[data-from="e2"] path')).toHaveAttribute('d',expect.stringContaining('M 450 650'))
+    view.rerender(<Board fen={START_FEN} arrows={arrows} flipped interactive onMove={onMove}/>)
+    expect(svg.querySelector('g[data-from="e2"] path')).toHaveAttribute('d',expect.stringContaining('M 350 150'))
+    fireEvent.click(screen.getByRole('button',{name:'e2 trắng tốt'}));fireEvent.click(screen.getByRole('button',{name:'e4'}))
+    expect(onMove).toHaveBeenCalledTimes(1)
   })
 })
 it('replays moves and returns from an exploration branch',()=>{

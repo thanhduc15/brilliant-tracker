@@ -8,6 +8,7 @@ test('published results show all labels and open full games at the selected exac
   await page.setViewportSize({width:1440,height:1000})
   await page.goto('./?results=dlok000000')
   const counts=page.getByLabel('Số lượng kết quả công bố')
+  await expect(counts).toBeVisible({timeout:45000})
   await expect(counts).toContainText('3.376');await expect(counts).toContainText('188');await expect(counts).toContainText('3.188')
   await expect(page.getByRole('status').filter({hasText:'3.376 nước phù hợp'})).toBeVisible()
   await page.getByLabel('Lọc nhãn kết quả công bố').selectOption('brilliant')
@@ -40,10 +41,10 @@ test('published results show all labels and open full games at the selected exac
 test('deep links replay a Great move and corrupted published PGNs fail safely',async({page})=>{
   const data=JSON.parse(await readFile(source,'utf8')),row=data.moves.find((row:{label:string})=>row.label==='great')
   await page.goto(`./?results=dlok000000&move=${encodeURIComponent(row.id)}`)
-  await expect(page.getByRole('region',{name:'Kết quả kiểm tra nước đi'})).toContainText('Great')
+  await expect(page.getByRole('region',{name:'Kết quả kiểm tra nước đi'})).toContainText('Great',{timeout:45000})
   await expect(page.getByRole('link',{name:'Ván gốc',exact:true})).toHaveAttribute('href',data.games[row.gameId].url)
   data.games[row.gameId].pgn='1. e4 e5 *'
-  await page.route('**/collections/dlok000000.json',route=>route.fulfill({json:data}))
+  await page.route('**/collections/dlok000000.json*',route=>route.fulfill({json:data}))
   await page.reload()
   await expect(page.getByRole('alert')).toContainText('không khớp với PGN gốc')
   await expect(page.getByRole('heading',{name:'Xem lại những nước cờ đáng nhớ.',exact:true})).toBeVisible()

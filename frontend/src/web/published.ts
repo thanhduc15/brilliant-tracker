@@ -2,7 +2,7 @@ import {parsePgn,type WebAnalysis} from './chess'
 
 export type PublishedGame={id:string;url:string;pgn:string;white:string;black:string;player_color:'white'|'black';end_time:number;time_class:string;opening:string;eco:string}
 export type PublishedMove=Omit<WebAnalysis,'engine'|'limits'>&{id:string;gameId:string;ply:number}
-export type PublishedEntry={id:string;username:string;title:string;engine:string;publishedAt:string;counts:{brilliant:number;great:number}}
+export type PublishedEntry={id:string;username:string;title:string;engine:string;publishedAt:string;counts:{brilliant:number;great:number};revision?:string}
 export type PublishedCollection=PublishedEntry&{schemaVersion:1;independentEstimates:true;coverage:{games:number;analyzed:number;skipped:number;analyzedMoves:number};games:Record<string,PublishedGame>;moves:PublishedMove[]}
 const object=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value)
 const text=(value:unknown)=>typeof value==='string'&&value.length>0
@@ -10,6 +10,7 @@ const integer=(value:unknown)=>typeof value==='number'&&Number.isSafeInteger(val
 export const collectionId=(value:string)=>/^[a-z0-9_-]{1,25}$/.test(value)
 export function validateEntry(value:unknown):PublishedEntry{
   if(!object(value)||!text(value.id)||!collectionId(value.id as string)||!text(value.username)||!text(value.title)||!text(value.engine)||!text(value.publishedAt)||!Number.isFinite(Date.parse(value.publishedAt as string))||!object(value.counts)||!integer(value.counts.brilliant)||!integer(value.counts.great))throw Error('Thông tin bộ kết quả không hợp lệ.')
+  if(value.revision!==undefined&&(typeof value.revision!=='string'||!/^[a-f0-9]{64}$/.test(value.revision)))throw Error('Phiên bản bộ kết quả không hợp lệ.')
   return value as unknown as PublishedEntry
 }
 export function validateCollection(value:unknown):PublishedCollection{
@@ -25,6 +26,14 @@ export function validateCollection(value:unknown):PublishedCollection{
     if(!object(row)||typeof row.gameId!=='string'||!Object.hasOwn(value.games,row.gameId)||!integer(row.ply)||Number(row.ply)<1||Number(row.ply)>1000||row.id!==`${row.gameId}:${row.ply}`||ids.has(String(row.id))||!['brilliant','great'].includes(String(row.label))||row.verified!==true)throw Error('Danh sách nước đi không hợp lệ hoặc bị trùng.')
     if(!['depth','verificationDepth','requestedDepth','loss','sacrifice'].every(key=>integer(row[key]))||Number(row.requestedDepth)<1||Number(row.verificationDepth)<Number(row.requestedDepth)||Number(row.depth)<Number(row.requestedDepth)||!['cp_before','cp_after','gap'].every(key=>typeof row[key]==='number'&&Number.isFinite(row[key]))||!(row.mate===null||Number.isSafeInteger(row.mate))||!['san','uci','fen_before','fen_after','explanation'].every(key=>text(row[key]))||!Array.isArray(row.pv)||!row.pv.every(text))throw Error('Bằng chứng phân tích nước đi không hợp lệ.')
     if(row.label==='brilliant'&&(!object(row.acceptance)||!text(row.acceptance.uci)||!integer(row.acceptance.depth)||Number(row.acceptance.depth)<Number(row.requestedDepth)||typeof row.acceptance.cp!=='number'||!Number.isFinite(row.acceptance.cp)))throw Error('Nước Brilliant thiếu bằng chứng xác minh nhánh nhận quân.')
+    if(row.variations!==undefined){
+      if(!Array.isArray(row.variations))throw Error('Danh sách biến Stockfish không hợp lệ.')
+      const seen=new Set<string>()
+      for(const line of row.variations){
+        if(!object(line)||!['played','acceptance','alternative'].includes(String(line.id))||seen.has(String(line.id))||!text(line.title)||line.rootFen!==(line.id==='acceptance'?row.fen_after:row.fen_before)||!Array.isArray(line.moves)||!line.moves.length||line.moves.length>256||!line.moves.every(move=>typeof move==='string'&&/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move))||!integer(line.depth)||typeof line.cp!=='number'||!Number.isFinite(line.cp)||!(line.mate===null||Number.isSafeInteger(line.mate)))throw Error('Bằng chứng biến Stockfish không hợp lệ.')
+        seen.add(String(line.id))
+      }
+    }
     ids.add(String(row.id));counts[row.label as 'brilliant'|'great']++
   }
   const entry=value as unknown as PublishedCollection

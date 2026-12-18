@@ -1,11 +1,17 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { Chess, type Square } from 'chess.js'
 
 const pieces:Record<string,string> = {wk:'♔',wq:'♕',wr:'♖',wb:'♗',wn:'♘',wp:'♙',bk:'♚',bq:'♛',br:'♜',bb:'♝',bn:'♞',bp:'♟'}
 const names:Record<string,string> = {k:'vua',q:'hậu',r:'xe',b:'tượng',n:'mã',p:'tốt'}
 export const START_FEN = new Chess().fen()
+export type BoardArrow={from:string;to:string;kind?:'engine'|'sacrifice';label:string}
+export function squarePoint(square:string,flipped=false):[number,number]{
+  const file=square.charCodeAt(0)-97,rank=Number(square[1])-1
+  return [(flipped?7-file:file)*100+50,(flipped?rank:7-rank)*100+50]
+}
 
-export function Board({fen,flipped=false,lastMove='',interactive=false,onMove,mini=false}:{fen:string;flipped?:boolean;lastMove?:string;interactive?:boolean;onMove?:(fen:string)=>void;mini?:boolean}) {
+export function Board({fen,flipped=false,lastMove='',interactive=false,onMove,mini=false,arrows=[]}:{fen:string;flipped?:boolean;lastMove?:string;interactive?:boolean;onMove?:(fen:string)=>void;mini?:boolean;arrows?:BoardArrow[]}) {
+  const markerId=useId().replace(/[^a-zA-Z0-9_-]/g,'_')
   const [selected,setSelected] = useState<Square|null>(null)
   const [promotion,setPromotion] = useState<{from:Square;to:Square}|null>(null)
   const board = useMemo(()=>new Chess(fen),[fen])
@@ -34,6 +40,13 @@ export function Board({fen,flipped=false,lastMove='',interactive=false,onMove,mi
         return mini ? <div className={className} key={square}>{content}</div> : <button type="button" className={className} key={square} onClick={()=>click(square)} aria-label={`${square}${piece?` ${piece.color==='w'?'trắng':'đen'} ${names[piece.type]}`:''}`} aria-pressed={selected===square} aria-disabled={!interactive}>{content}</button>
       }))}
     </div>
+    {!mini&&arrows.length>0&&<svg className="board-arrows" viewBox="0 0 800 800" role="img" aria-label="Mũi tên phân tích Stockfish">
+      <defs>{(['engine','sacrifice'] as const).map(kind=><marker key={kind} id={`${markerId}-${kind}`} markerWidth="40" markerHeight="40" refX="30" refY="20" orient="auto" markerUnits="userSpaceOnUse"><path d="M 0 0 L 38 20 L 0 40 L 8 20 Z" fill={kind==='sacrifice'?'#f6ad55':'#38d9a9'}/></marker>)}</defs>
+      {arrows.filter(arrow=>/^[a-h][1-8]$/.test(arrow.from)&&/^[a-h][1-8]$/.test(arrow.to)&&arrow.from!==arrow.to).map((arrow,index)=>{
+        const [x1,y1]=squarePoint(arrow.from,flipped),[targetX,targetY]=squarePoint(arrow.to,flipped),distance=Math.hypot(targetX-x1,targetY-y1),x2=targetX-(targetX-x1)/distance*14,y2=targetY-(targetY-y1)/distance*14,kind=arrow.kind||'engine'
+        return <g key={index} data-from={arrow.from} data-to={arrow.to} data-kind={kind}><title>{arrow.label}</title><path d={`M ${x1} ${y1} L ${x2} ${y2}`} stroke="#10241f" strokeWidth="20" strokeLinecap="round" opacity=".4"/><path d={`M ${x1} ${y1} L ${x2} ${y2}`} stroke={kind==='sacrifice'?'#f6ad55':'#38d9a9'} strokeWidth="13" strokeLinecap="round" markerEnd={`url(#${markerId}-${kind})`} opacity=".9"/></g>
+      })}
+    </svg>}
     {promotion&&<div className="promotion" role="dialog" aria-label="Chọn quân phong cấp">{['q','r','b','n'].map(p=><button key={p} onClick={()=>play(promotion.from,promotion.to,p)} aria-label={`Phong cấp ${names[p]}`}>{pieces[board.turn()+p]}</button>)}<button onClick={()=>setPromotion(null)}>Hủy</button></div>}
   </div>
 }

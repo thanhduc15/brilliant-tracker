@@ -8,6 +8,7 @@
       "brilliant": 188,
       "great": 3188
     },
-    "engine": "Stockfish 19 · bản cục bộ"
+    "engine": "Stockfish 19 · bản cục bộ",
+    "revision": "65bb55b4a0a7f656065913ecf2403293215584affd32595ba388dedc0101b576"
   }
 ]
