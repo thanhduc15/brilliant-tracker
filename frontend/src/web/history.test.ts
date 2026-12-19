@@ -63,7 +63,7 @@ describe('complete browser history and durable checkpoints',()=>{
     expect((await store.stats('tester',settingsKey({...limits,verifyDepth:12}))).moves).toBe(3)
     expect((await store.stats('tester',settings)).moves).toBe(3)
     const game=(await store.game(first))!
-    await store.importMonth('tester',base+'2020/01',[{...game,pgn:game.pgn+' ',revision:'changed'}],Date.now())
+    await store.importMonth('tester',base+'2020/01',[{...game,pgn:game.pgn.replace('Bb5','Bc4'),revision:'changed'}],Date.now())
     expect(await store.moves(first,settings)).toEqual([])
     expect(await store.analysis(analysisKey(first,settings))).toBeUndefined()
     await store.close()
@@ -72,6 +72,20 @@ describe('complete browser history and durable checkpoints',()=>{
     const store=newStore();network({'2020/01':[raw(1,{white:{username:'opponent'},black:{username:'TESTER'}})]})
     await syncHistory(store,'tester',new AbortController().signal,()=>{});await scanHistory(store,'tester',new QuietEngine(),limits,new AbortController().signal,()=>{})
     const key=String((await store.gameKeys('tester'))[0]);expect((await store.moves(key,settings)).map(row=>row.ply).sort()).toEqual([2,4,6]);await store.close()
+  })
+  it('preserves and migrates cached analysis when only links or clock comments change',async()=>{
+    const store=newStore();network({'2020/01':[raw(1)]});await syncHistory(store,'tester',new AbortController().signal,()=>{})
+    const engine=new QuietEngine();await scanHistory(store,'tester',engine,limits,new AbortController().signal,()=>{})
+    const game=(await store.games('tester'))[0],before=await store.stats('tester',settings),calls=engine.calls
+    const metadata={...game,pgn:'[Link "https://www.chess.com/game/live/new-link"]\n'+game.pgn.replace('e4','e4 {[%clk 0:09:59]}'),revision:'migrated-semantic-revision'}
+    await store.importMonth('tester',base+'2020/01',[metadata],Date.now())
+    expect(await store.stats('tester',settings)).toEqual(before)
+    expect((await store.analysis(analysisKey(game.key,settings)))?.revision).toBe(metadata.revision)
+    expect((await store.moves(game.key,settings)).every(move=>move.revision===metadata.revision)).toBe(true)
+    await scanHistory(store,'tester',engine,limits,new AbortController().signal,()=>{});expect(engine.calls).toBe(calls)
+    await store.importMonth('tester',base+'2020/01',[{...metadata,rules:'chess960',revision:'variant-change'}],Date.now())
+    expect(await store.moves(game.key,settings)).toEqual([])
+    await store.close()
   })
   it('does not cap automatic findings at the manual collection limit',async()=>{
     const store=newStore();network({'2020/01':[raw(1)]});await syncHistory(store,'tester',new AbortController().signal,()=>{})

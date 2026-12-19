@@ -45,6 +45,18 @@ To also recover alternative variations from the matching local native-engine cac
 
 Only verified Brilliant/Great rows and their related PGNs are selected. Review `frontend/public-web/collections/` before committing; these files are public website assets. The generator checks all selected moves against source PGNs. Every public build also verifies all replay positions with chess.js using `npm run validate:published`. Runtime SQLite files, logs, jobs and unrelated games are never part of the public snapshot.
 
+### Public results, tactical explanations and filters
+
+Open the [published collection](https://thanhduc15.github.io/brilliant-tracker/?results=dlok000000) to replay the verified native-engine snapshot without starting the Windows server. The published snapshot is updated when its owner synchronizes, analyzes and republishes it; a visitor's separate browser library stays on that visitor's device.
+
+Each result includes an **Ý tưởng dễ hiểu** explanation. Observable patterns include double attacks, absolute pins, discovered attacks/checks, captures, promotions and checkmate. A pattern describes the actual board geometry; an attack alone does not prove a forced material win. Acceptance-line explanations identify the actual saved reply after a sacrifice is accepted. Use **Xem … trên bàn cờ** to jump to the precise position. Purple arrows identify tactical targets; green and amber still show the next engine move and sacrifice-acceptance lines. Moving away from that position clears the purple highlights. Original game moves and PGNs remain separate from variation previews.
+
+The results list supports combined label/color/search filters, sorting by date, sacrifice or verification depth, and advanced time-control, game-result, opening/ECO, inclusive UTC date, opponent-rating, sacrifice and depth filters. Search ignores Vietnamese diacritics and accepts multiple words. Filter values are retained in the page URL across reloads and replay, so the link can be shared. **Xóa bộ lọc** restores the full collection; **Tải kết quả đang lọc** downloads only matching moves and their related public-game PGNs as a replayable JSON collection. Opponent ratings refer to the time of the game. Games with missing ratings are excluded when a rating bound is set.
+
+Both Windows and browser synchronization compare the starting position and legal mainline moves when deciding whether analysis is still reusable. Changes to PGN links, clock comments or other non-position metadata preserve results. Changed moves, initial FEN, player side or chess variant invalidate the corresponding analysis. Browser imports migrate older revision identifiers atomically without rerunning unchanged games.
+
+All Brilliant/Great labels are independent Brilliant Tracker estimates, not official Chess.com classifications. The displayed export date describes the published snapshot; Chess.com's [public API](https://www.chess.com/news/view/published-data-api) can lag recent games.
+
 ## Scan a complete history on the public website
 
 1. Open **Lịch sử Chess.com**, enter a public username, and choose **Đồng bộ toàn bộ lịch sử**. All available archive months are requested serially with retries; completed months are committed atomically and game URLs are deduplicated. Interrupted imports can be continued.
@@ -127,7 +139,7 @@ Large histories can take hours or days depending on the number of positions, har
 
 ## Incremental sync and offline behavior
 
-The importer first loads the public archive index, then fetches months serially. Completed older months are cached; the current and preceding calendar months are revisited. **Kiểm tra lại tất cả tháng** rechecks older months too. Conditional ETag / Last-Modified requests avoid redownloading unchanged data. Games are upserted by a stable account-and-game-URL ID, so repeated syncs do not create duplicates. Changed PGN invalidates that game's analysis, while rating/metadata corrections preserve it. Month insertion and its sync checkpoint use one transaction.
+The importer first loads the public archive index, then fetches months serially. Completed older months are cached; the current and preceding calendar months are revisited. **Kiểm tra lại tất cả tháng** rechecks older months too. Conditional ETag / Last-Modified requests avoid redownloading unchanged data. Games are upserted by a stable account-and-game-URL ID, so repeated syncs do not create duplicates. Changed starting positions or mainline moves invalidate that game's analysis; rating changes, link updates and non-position PGN metadata preserve it. Month insertion and its sync checkpoint use one transaction.
 
 HTTP 429 and transient server/transport failures use bounded retries and cancellable backoff. Chess.com's API may serve cached data, so a just-finished game may not appear immediately. This application follows the documented serial-request approach. See the [Chess.com Public API reference](https://www.chess.com/news/view/published-data-api).
 

@@ -59,14 +59,31 @@ def record_game(username: str, raw: dict) -> dict | None:
                 error="Biến thể chưa hỗ trợ hoặc thiếu PGN." if unsupported else None)
 
 
+def analysis_signature(pgn: str):
+    """Ignore metadata/comments, but preserve the exact initial position and moves."""
+    try:
+        game = chess.pgn.read_game(io.StringIO(pgn))
+        if game is None or game.errors:
+            return None
+        return game.board().fen(), tuple(move.uci() for move in game.mainline_moves())
+    except (ValueError, TypeError, KeyError):
+        return None
+
+
+def equivalent_analysis(first: str, second: str) -> bool:
+    signature = analysis_signature(first)
+    return signature is not None and signature == analysis_signature(second)
+
+
 def upsert_games(conn, username: str, games: list[dict]) -> int:
     added = 0
     for raw in games:
         row = record_game(username, raw)
         if not row:
             continue
-        existing = conn.execute("SELECT pgn FROM games WHERE id=?", (row["id"],)).fetchone()
-        changed = existing and existing["pgn"] != row["pgn"]
+        existing = conn.execute("SELECT pgn,rules,player_color FROM games WHERE id=?", (row["id"],)).fetchone()
+        changed = existing and (existing["rules"] != row["rules"] or existing["player_color"] != row["player_color"]
+                                or (existing["pgn"] != row["pgn"] and not equivalent_analysis(existing["pgn"], row["pgn"])))
         if changed:
             conn.execute("DELETE FROM moves WHERE game_id=?", (row["id"],))
         columns = list(row)

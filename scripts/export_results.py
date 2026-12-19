@@ -102,14 +102,14 @@ def main():
             job = db.one('SELECT * FROM jobs WHERE id=? AND username=?', (args.wait_job, username))
             if not job:
                 raise ValueError('Job not found')
-            print(json.dumps({k:job[k] for k in ['id','status','completed','total','detail','error']}, ensure_ascii=False), flush=True)
+            print(json.dumps({k:job[k] for k in ['id','status','completed','total','detail','error']}, ensure_ascii=True), flush=True)
             if job['status']=='completed':
                 break
             if job['status'] in ('failed','paused','cancelled'):
                 raise RuntimeError(f'Job needs attention: {job["status"]}: {job["error"]}')
             time.sleep(60)
     result = export_results(db, username, args.output)
-    print(json.dumps(result, ensure_ascii=False), flush=True)
+    print(json.dumps(result, ensure_ascii=True), flush=True)
 
 
 if __name__=='__main__':

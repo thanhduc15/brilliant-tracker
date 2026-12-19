@@ -1,6 +1,6 @@
 import {parsePgn,type WebAnalysis} from './chess'
 
-export type PublishedGame={id:string;url:string;pgn:string;white:string;black:string;player_color:'white'|'black';end_time:number;time_class:string;opening:string;eco:string}
+export type PublishedGame={id:string;url:string;pgn:string;white:string;black:string;player_color:'white'|'black';end_time:number;time_class:string;opening:string;eco:string;rating?:number|null;opponent_rating?:number|null;result?:'win'|'draw'|'loss'|'unknown'}
 export type PublishedMove=Omit<WebAnalysis,'engine'|'limits'>&{id:string;gameId:string;ply:number}
 export type PublishedEntry={id:string;username:string;title:string;engine:string;publishedAt:string;counts:{brilliant:number;great:number};revision?:string}
 export type PublishedCollection=PublishedEntry&{schemaVersion:1;independentEstimates:true;coverage:{games:number;analyzed:number;skipped:number;analyzedMoves:number};games:Record<string,PublishedGame>;moves:PublishedMove[]}
@@ -19,6 +19,7 @@ export function validateCollection(value:unknown):PublishedCollection{
   const coverage=value.coverage
   if(!['games','analyzed','skipped','analyzedMoves'].every(key=>integer(coverage[key]))||Number(coverage.analyzed)+Number(coverage.skipped)!==coverage.games)throw Error('Thống kê độ phủ không khớp.')
   for(const [key,game] of Object.entries(value.games)){
+    if(object(game)){for(const field of ['rating','opponent_rating'])if(game[field]!==undefined&&game[field]!==null&&!integer(game[field]))throw Error('Rating ván cờ không hợp lệ.');if(game.result!==undefined&&!['win','draw','loss','unknown'].includes(String(game.result)))throw Error('Kết quả ván cờ không hợp lệ.')}
     if(!object(game)||game.id!==key||!['id','pgn','white','black','opening'].every(field=>text(game[field]))||typeof game.url!=='string'||!/^https:\/\/(?:www\.)?chess\.com\/game\/(?:live|daily)\/\d+\/?$/.test(game.url)||!integer(game.end_time)||!['white','black'].includes(String(game.player_color)))throw Error('Thông tin ván cờ không hợp lệ.')
   }
   const ids=new Set<string>(),counts={brilliant:0,great:0}

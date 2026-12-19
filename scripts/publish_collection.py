@@ -133,7 +133,7 @@ def build_collection(source, output, cache_db=None, engine_path=None):
     for label, count in counts.items():
         assert count == summary['move_labels'].get(label, 0)
     public_games = {key: {name: game[name] for name in
-                         ('id', 'url', 'pgn', 'white', 'black', 'player_color', 'end_time', 'time_class', 'opening', 'eco')}
+                         ('id', 'url', 'pgn', 'white', 'black', 'player_color', 'end_time', 'time_class', 'opening', 'eco', 'rating', 'opponent_rating', 'result')}
                     for key, game in games.items() if key in by_game}
     fields = ('san', 'uci', 'label', 'cp_before', 'cp_after', 'mate', 'loss', 'gap', 'sacrifice', 'depth',
               'pv', 'explanation', 'fen_before', 'fen_after')

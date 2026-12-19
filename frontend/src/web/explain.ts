@@ -3,7 +3,7 @@ import type {BoardArrow} from '../Board'
 import {uci,type AnalysisVariation,type WebAnalysis,type WebFrame} from './chess'
 
 export type PreparedVariation=AnalysisVariation&{frames:WebFrame[];notation:string[];startIndex:number}
-export type VariationPreview={anchorFen:string;source:string;line:PreparedVariation;index:number}
+export type VariationPreview={anchorFen:string;source:string;line:PreparedVariation;index:number;highlights?:{index:number;arrows:BoardArrow[]}}
 export const analysisSource=(row:WebAnalysis)=>`${row.fen_before}|${row.uci}|${row.engine}|${row.cp_after}|${row.depth}|${JSON.stringify(row.variations||row.pv)}`
 const number=(value:number)=>value.toLocaleString('vi-VN',{minimumFractionDigits:2,maximumFractionDigits:2})
 const pieceNames:Record<string,string>={p:'tốt',n:'mã',b:'tượng',r:'xe',q:'hậu',k:'vua'}
@@ -33,6 +33,7 @@ export function analysisVariations(row:WebAnalysis){
 export function variationPreview(row:WebAnalysis,line:PreparedVariation,index:number):VariationPreview{return {anchorFen:row.fen_after,source:analysisSource(row),line,index:Math.max(0,Math.min(line.frames.length-1,index))}}
 export function analysisArrows(row:WebAnalysis,preview:VariationPreview|null):BoardArrow[]{
   const {lines}=analysisVariations(row),active=preview?.source===analysisSource(row)?preview:null,line=active?.line||lines.find(line=>line.id==='played'),index=active?.index??line?.startIndex??0,next=line?.frames[index+1],arrows:BoardArrow[]=[]
+  if(active?.highlights?.index===index)return active.highlights.arrows
   if(next)arrows.push({from:next.uci.slice(0,2),to:next.uci.slice(2,4),kind:line?.id==='acceptance'?'sacrifice':'engine',label:`${line?.title}: ${next.san}`})
   if(!active&&['brilliant','candidate_brilliant'].includes(row.label)&&row.acceptance){
     try{const board=new Chess(row.fen_after),accepted=board.move(row.acceptance.uci);if(!arrows.some(arrow=>arrow.from===accepted.from&&arrow.to===accepted.to))arrows.push({from:accepted.from,to:accepted.to,kind:'sacrifice',label:`Nhận quân thí: ${accepted.san}`})}catch{/* An unavailable saved line never produces a misleading arrow. */}

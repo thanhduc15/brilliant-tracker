@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from backend.db import now
-from backend.importer import PublicAPI, normalize_username, record_game, sync_history, upsert_games, valid_archive
+from backend.importer import PublicAPI, equivalent_analysis, normalize_username, record_game, sync_history, upsert_games, valid_archive
 from backend.jobs import JobManager, ControlledStop
 
 
@@ -69,6 +69,42 @@ def test_sync_full_incremental_etag_and_304(db,raw_game):
     calls.clear();run(force=True)
     assert len(calls)==3
     api.close()
+
+
+def test_metadata_only_pgn_updates_preserve_analysis(db, raw_game):
+    with db.connect() as conn:
+        upsert_games(conn, 'tester', [raw_game])
+    db.execute("UPDATE games SET status='analyzed',analysis_key='saved',analyzed_at='original'")
+    original = raw_game['pgn']
+    raw_game['pgn'] = '[Link "https://www.chess.com/game/live/changed-id"]\n' + original.replace('1. e4', '1. e4 {updated clock}')
+    assert equivalent_analysis(original, raw_game['pgn'])
+    with db.connect() as conn:
+        upsert_games(conn, 'tester', [raw_game])
+    row = db.one('SELECT * FROM games')
+    assert row['pgn'] == raw_game['pgn']
+    assert (row['status'], row['analysis_key'], row['analyzed_at']) == ('analyzed', 'saved', 'original')
+    assert not equivalent_analysis(original, 'invalid pgn without moves')
+    assert not equivalent_analysis('1. e4 *', '[SetUp "1"]\n[FEN "8/8/8/8/8/8/5k2/7K w - - 0 1"]\n\n*')
+
+
+def test_color_and_variant_changes_invalidate_analysis(db, raw_game):
+    with db.connect() as conn:
+        upsert_games(conn, 'tester', [raw_game])
+    db.execute("UPDATE games SET status='analyzed',analysis_key='saved'")
+    raw_game['rules'] = 'chess960'
+    with db.connect() as conn:
+        upsert_games(conn, 'tester', [raw_game])
+    row = db.one('SELECT * FROM games')
+    assert row['status'] == 'skipped' and row['analysis_key'] is None
+    raw_game['rules'] = 'chess'
+    with db.connect() as conn:
+        upsert_games(conn, 'tester', [raw_game])
+    db.execute("UPDATE games SET status='analyzed',analysis_key='saved'")
+    raw_game['white'], raw_game['black'] = raw_game['black'], raw_game['white']
+    with db.connect() as conn:
+        upsert_games(conn, 'tester', [raw_game])
+    row = db.one('SELECT * FROM games')
+    assert row['player_color'] == 'black' and row['status'] == 'pending' and row['analysis_key'] is None
 
 
 def test_retries_are_serial_and_cancellable():

@@ -11,6 +11,7 @@ export type HistoryProgress={message:string;done:number;total:number;games?:numb
 export const settingsKey=(limits:Limits)=>JSON.stringify([limits.fastDepth,limits.verifyDepth,limits.fastTime,limits.verifyTime])
 export const analysisKey=(gameKey:string,settings:string)=>`${gameKey}|${settings}`
 const special=(label:string)=>['brilliant','great','candidate_brilliant','candidate_great'].includes(label)
+export function gameAnalysisSignature(pgn:string){try{const parsed=parsePgn(pgn);return JSON.stringify([parsed.frames[0].fen,parsed.frames.slice(1).map(frame=>frame.uci)])}catch{return null}}
 export function normalizeUsername(value:string){const name=value.trim().toLowerCase();if(!/^[a-z0-9_-]{1,25}$/.test(name))throw Error('Tên Chess.com phải gồm 1–25 chữ cái, số, dấu - hoặc _.');return name}
 
 function request<T>(value:IDBRequest<T>){return new Promise<T>((resolve,reject)=>{value.onsuccess=()=>resolve(value.result);value.onerror=()=>reject(value.error)})}
@@ -49,9 +50,10 @@ export class HistoryStore{
       getting.onsuccess=()=>{
         const previous=getting.result as PublicGame|undefined
         if(previous&&previous.revision!==game.revision){
+          const signature=gameAnalysisSignature(previous.pgn),sameAnalysis=previous.rules===game.rules&&previous.white.toLowerCase()===game.white.toLowerCase()&&previous.black.toLowerCase()===game.black.toLowerCase()&&signature!==null&&signature===gameAnalysisSignature(game.pgn)
           for(const name of ['analyses','moves']){
             const cursor=tx.objectStore(name).index('gameKey').openCursor(IDBKeyRange.only(game.key))
-            cursor.onsuccess=()=>{const row=cursor.result;if(row){row.delete();row.continue()}}
+            cursor.onsuccess=()=>{const row=cursor.result;if(row){if(sameAnalysis)row.update({...row.value,revision:game.revision});else row.delete();row.continue()}}
           }
         }
         tx.objectStore('games').put(game)
@@ -98,7 +100,7 @@ async function normalizeGame(raw:unknown,username:string):Promise<PublicGame>{
   const value=raw as Record<string,unknown>,white=value.white as {username?:string}|undefined,black=value.black as {username?:string}|undefined
   if(typeof value.url!=='string'||!/^https:\/\/(?:www\.)?chess\.com\/game\/(?:live|daily)\/\d+\/?$/.test(value.url))throw Error('Địa chỉ ván Chess.com không hợp lệ.')
   const pgn=typeof value.pgn==='string'?value.pgn:'',rules=typeof value.rules==='string'?value.rules:'unknown'
-  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([pgn,rules,white?.username,black?.username])))
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([gameAnalysisSignature(pgn)??pgn,rules,white?.username?.toLowerCase(),black?.username?.toLowerCase()])))
   return {key:`${username}|${value.url}`,username,url:value.url,pgn,white:white?.username||'?',black:black?.username||'?',end_time:typeof value.end_time==='number'&&Number.isFinite(value.end_time)&&value.end_time>=0?value.end_time:0,time_class:typeof value.time_class==='string'?value.time_class:'?',rules,revision:Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')}
 }
 export async function syncHistory(store:HistoryStore,input:string,signal:AbortSignal,onProgress:(value:HistoryProgress)=>void){
