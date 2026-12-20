@@ -1,16 +1,16 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {ChevronLeft,ChevronRight,Download,ExternalLink,Gem,LoaderCircle,Search} from 'lucide-react'
 import {labels} from '../api'
-import {collectionId,publishedNotation,replayPublished,validateCollection,validateEntry,type PublishedCollection,type PublishedEntry,type PublishedMove,type PublishedReplay} from './published'
+import {collectionId,publishedNeighbors,publishedNotation,replayPublished,validateCollection,validateEntry,type PublishedCollection,type PublishedEntry,type PublishedMove,type PublishedNavigation,type PublishedReplay} from './published'
 
 import {defaultFilters,filterKeys,filterPublished,filteredCollection,filtersError,readFilters,writeFilters,type PublishedFilters} from './publishedFilters'
 
 const resultNames:Record<string,string>={win:'Thắng',draw:'Hòa',loss:'Thua',unknown:'Chưa rõ'}
 const timeNames:Record<string,string>={bullet:'Siêu chớp',blitz:'Cờ chớp',rapid:'Cờ nhanh',daily:'Cờ ngày'}
-type Props={visible:boolean;busy:boolean;onOpen:(value:PublishedReplay)=>void}
+type Props={visible:boolean;busy:boolean;onOpen:(value:PublishedReplay,navigation:PublishedNavigation)=>void;onError?:(message:string)=>void}
 const PAGE=24
 const errorText=(value:unknown)=>value instanceof Error?value.message:String(value)
-export default function PublishedResults({visible,busy,onOpen}:Props){
+export default function PublishedResults({visible,busy,onOpen,onError}:Props){
   const [entries,setEntries]=useState<PublishedEntry[]|null>(null),[selected,setSelected]=useState(()=>new URLSearchParams(location.search).get('results')||''),[collection,setCollection]=useState<PublishedCollection|null>(null)
   const [loading,setLoading]=useState(false),[error,setError]=useState(''),[attempt,setAttempt]=useState(0),[filters,setFilters]=useState(()=>readFilters(new URLSearchParams(location.search))),[page,setPage]=useState(0)
   const {label:filter,color,query}=filters
@@ -32,9 +32,17 @@ export default function PublishedResults({visible,busy,onOpen}:Props){
     fetch(`${import.meta.env.BASE_URL}collections/${selected}.json${revision?`?v=${revision}`:''}`,{signal:abort.signal}).then(async response=>{if(!response.ok)throw Error('Chưa tải được dữ liệu kết quả. Hãy thử lại.');const parsed=validateCollection(await response.json());if(parsed.id!==selected)throw Error('Bộ kết quả không khớp với tài khoản được chọn.');if(!abort.signal.aborted){setCollection(parsed);setPage(0);setLoading(false)}}).catch(error=>{if(!abort.signal.aborted)setError(errorText(error))}).finally(()=>{if(!abort.signal.aborted)setLoading(false)})
     return()=>abort.abort()
   },[visible,selected,entries,collection,attempt])
-  function open(row:PublishedMove){
+  function open(row:PublishedMove,sequence?:{rows:PublishedMove[];filtered:boolean}){
     if(!collection||busy)return
-    try{const replay=replayPublished(collection,row),url=new URL(location.href);url.searchParams.set('results',collection.id);url.searchParams.set('move',row.id);history.replaceState(null,'',url);setError('');onOpen(replay)}catch(error){setError(errorText(error))}
+    try{
+      const replay=replayPublished(collection,row),matchedIndex=matched.findIndex(move=>move.id===row.id)
+      const currentSequence=sequence||{rows:matchedIndex>=0?matched:collection.moves,filtered:matchedIndex>=0&&activeFilters>0}
+      const neighbors=publishedNeighbors(currentSequence.rows,row.id)
+      if(!neighbors)throw Error('Không tìm thấy nước trong danh sách chuyển tiếp.')
+      const url=new URL(location.href);url.searchParams.set('results',collection.id);url.searchParams.set('move',row.id);history.replaceState(null,'',url)
+      if(matchedIndex>=0)setPage(Math.floor(matchedIndex/PAGE))
+      setError('');onOpen(replay,{...neighbors,gameUrl:replay.game.url,filtered:currentSequence.filtered,go:direction=>{const target=direction<0?neighbors.previous:neighbors.next;if(target)open(target,currentSequence)}})
+    }catch(error){const message=errorText(error);setError(message);onError?.(message)}
   }
   useEffect(()=>{
     if(!collection||busy||!pendingMove.current)return

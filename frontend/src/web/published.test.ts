@@ -1,10 +1,22 @@
 import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {describe,expect,it} from 'vitest'
-import {replayPublished,validateCollection,validateEntry,type PublishedCollection} from './published'
+import {publishedNeighbors,replayPublished,validateCollection,validateEntry,type PublishedCollection} from './published'
 
 const fixture=JSON.parse(readFileSync(resolve('public-web/collections/dlok000000.json'),'utf8')) as PublishedCollection
 describe('published native-engine collections',()=>{
+  it('finds result neighbors across game boundaries and stops at both ends',()=>{
+    const first=fixture.moves[0],other=fixture.moves.find(row=>row.gameId!==first.gameId)!,last=fixture.moves.find(row=>row.id!==first.id&&row.id!==other.id)!,rows=[first,other,last]
+    expect(publishedNeighbors(rows,first.id)).toMatchObject({position:1,total:3,previous:null,next:other})
+    expect(publishedNeighbors(rows,other.id)).toMatchObject({position:2,total:3,previous:first,next:last})
+    expect(publishedNeighbors(rows,last.id)).toMatchObject({position:3,total:3,previous:other,next:null})
+  })
+  it('uses the filtered order, handles one result and rejects an absent selection',()=>{
+    const brilliant=fixture.moves.filter(row=>row.label==='brilliant'),rows=[brilliant.at(-1)!,brilliant[0]]
+    expect(publishedNeighbors(rows,rows[0].id)?.next).toBe(rows[1])
+    expect(publishedNeighbors([rows[0]],rows[0].id)).toMatchObject({position:1,total:1,previous:null,next:null})
+    expect(publishedNeighbors(rows,'missing')).toBeNull()
+  })
   it('loads the complete verified snapshot and preserves native provenance',()=>{
     const data=validateCollection(fixture)
     expect(data.counts).toEqual({brilliant:data.moves.filter(row=>row.label==='brilliant').length,great:data.moves.filter(row=>row.label==='great').length});expect(data.moves.length).toBeGreaterThan(0)

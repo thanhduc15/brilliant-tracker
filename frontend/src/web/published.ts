@@ -42,6 +42,11 @@ export function validateCollection(value:unknown):PublishedCollection{
   return entry
 }
 export function publishedNotation(row:PublishedMove){const fields=row.fen_before.split(' ');return `${fields[5]}${fields[1]==='w'?'.':'...'}${row.san}`}
+export function publishedNeighbors(rows:PublishedMove[],id:string){
+  const index=rows.findIndex(row=>row.id===id)
+  return index<0?null:{currentId:id,position:index+1,total:rows.length,previous:rows[index-1]||null,next:rows[index+1]||null}
+}
+export type PublishedNavigation=NonNullable<ReturnType<typeof publishedNeighbors>>&{gameUrl:string;filtered:boolean;go:(direction:-1|1)=>void}
 export function replayPublished(collection:PublishedCollection,row:PublishedMove){
   const game=collection.games[row.gameId],parsed=parsePgn(game.pgn),current=parsed.frames[row.ply],previous=parsed.frames[row.ply-1]
   // Match all replay evidence before placing an imported label on the board.
