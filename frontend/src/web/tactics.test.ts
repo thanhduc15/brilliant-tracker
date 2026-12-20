@@ -1,12 +1,24 @@
 import {describe,expect,it} from 'vitest'
 import {Chess} from 'chess.js'
 import {readFileSync} from 'node:fs'
-import {positionMotifs,tacticalExplanation} from './tactics'
+import {initialTacticalFact,positionMotifs,tacticalExplanation} from './tactics'
 import {analysisArrows,analysisVariations,prepareVariation,variationPreview} from './explain'
 import type {PublishedCollection} from './published'
 
 const data=JSON.parse(readFileSync('public-web/collections/dlok000000.json','utf8')) as PublishedCollection
 describe('plain-language tactics from legal board geometry',()=>{
+  it('chooses visible source-position purple highlights for all four shared examples',()=>{
+    for(const [id,title] of [['3b0cf2ef34dfe1288dbb85a4:25','Tấn công kép'],['96bffc1604ea2264bd376b36:19','Ghim vào vua'],['ae0d4fc60497a14d09937e6a:31','Tấn công kép'],['807584a2bd99f1f63b96ae7e:65','Chiếu mở']]){
+      const row=data.moves.find(row=>row.id===id)!,fact=initialTacticalFact(row)!,board=new Chess(row.fen_after),own=row.fen_before.split(' ')[1]
+      expect(fact.title).toBe(title);expect(fact.arrows.length).toBeGreaterThan(0)
+      for(const arrow of fact.arrows){expect(board.get(arrow.from as never)?.color).toBe(own);expect(board.get(arrow.to as never)?.color).not.toBe(own)}
+    }
+  })
+  it('does not draw future-branch tactics on an unrelated source board',()=>{
+    const row=data.moves.find(row=>row.id==='f1a0506646308cd161963a4b:36')!
+    expect(initialTacticalFact(row)).toBeNull()
+    expect(initialTacticalFact({fen_before:'invalid',uci:'e2e4'})).toBeNull()
+  })
   it('identifies a genuine knight fork without claiming material is necessarily won',()=>{
     const fork=positionMotifs('7k/1r1q4/8/8/4N3/8/8/7K w - - 0 1','e4c5').find(fact=>fact.id==='fork')!
     expect(fork.text).toContain('xe ở b7');expect(fork.text).toContain('hậu ở d7');expect(fork.text).toContain('còn tùy')

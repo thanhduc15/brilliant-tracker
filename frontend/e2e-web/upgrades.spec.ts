@@ -2,7 +2,7 @@ import {test,expect,type Page} from '@playwright/test'
 import {readFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 import {Chess} from 'chess.js'
-import {positionMotifs,type TacticalFact} from '../src/web/tactics'
+import {initialTacticalFact,positionMotifs,type TacticalFact} from '../src/web/tactics'
 import {validateCollection,type PublishedCollection,type PublishedMove} from '../src/web/published'
 
 let data:PublishedCollection
@@ -126,7 +126,7 @@ for(const profile of profiles)test.describe(profile.name,()=>{
       await idea.getByRole('button').click();await checkPosition(page,row.fen_after);await checkPurple(page,fact.arrows)
       await expect(page.getByLabel('PGN ván đấu')).toHaveValue(pgn)
       await board.getByRole('button',{name:'Trở lại ván đấu',exact:true}).click();await checkPosition(page,row.fen_after)
-      await expect(board.locator('g[data-kind="tactic"]')).toHaveCount(0)
+      await checkPurple(page,initialTacticalFact(row)?.arrows||[])
     })
   })
 
@@ -193,7 +193,7 @@ test.describe('mobile real touch events',()=>{
     await panel.getByLabel('Hiện mũi tên Stockfish',{exact:true}).tap();await checkPurple(page,fact.arrows)
     await board.getByRole('button',{name:'Tiến biến trên bàn cờ',exact:true}).tap();await expect(board.locator('g[data-kind="tactic"]')).toHaveCount(0)
     await board.getByRole('button',{name:'Lùi biến trên bàn cờ',exact:true}).tap();await checkPosition(page,row.fen_after);await checkPurple(page,fact.arrows)
-    await board.getByRole('button',{name:'Trở lại ván đấu',exact:true}).tap();await expect(board.locator('g[data-kind="tactic"]')).toHaveCount(0)
+    await board.getByRole('button',{name:'Trở lại ván đấu',exact:true}).tap();await checkPurple(page,fact.arrows)
     await expect(page.getByLabel('PGN ván đấu')).toHaveValue(pgn)
     await board.screenshot({path:'test-results/recheck-touch-mobile.png'})
   })

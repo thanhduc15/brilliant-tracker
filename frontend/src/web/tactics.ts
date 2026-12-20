@@ -40,6 +40,11 @@ export function positionMotifs(fen:string,uci:string):TacticalFact[]{
   }catch{return []}
 }
 
+/** Initial highlights belong to the actual move, not a future acceptance position. */
+export function initialTacticalFact(row:Pick<WebAnalysis,'fen_before'|'uci'>):TacticalFact|null{
+  return positionMotifs(row.fen_before,row.uci).slice(0,4).find(fact=>fact.arrows.length>0)||null
+}
+
 export function tacticalExplanation(row:WebAnalysis,lines:PreparedVariation[]){
   const main=lines.find(line=>line.id==='played'),accepted=lines.find(line=>line.id==='acceptance'),other=lines.find(line=>line.id==='alternative'),ideas:TacticalIdea[]=[]
   if(main)for(const fact of positionMotifs(row.fen_before,row.uci))ideas.push({...fact,line:main,index:1,context:`Sau nước ${main.notation[0]}`})
